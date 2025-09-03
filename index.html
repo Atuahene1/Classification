@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>k-NN Classification Visualization</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f9f9f9;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 0;
+        }
+        h2 {
+            margin-top: 30px;
+        }
+        #canvas-container {
+            background: #fff;
+            border: 2px solid #ccc;
+            border-radius: 10px;
+            margin-top: 20px;
+            padding: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+        }
+        canvas {
+            display: block;
+            margin: 0 auto;
+            background: #f3f3f3;
+            border-radius: 8px;
+        }
+        .open-link {
+            margin-top: 20px;
+            font-size: 1rem;
+        }
+        .controls {
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <h2>k-Nearest Neighbors Classification</h2>
+    <div class="controls">
+        <label for="numPoints">Number of Points:</label>
+        <select id="numPoints"></select>
+        <label for="kValue" style="margin-left:20px;">k:</label>
+        <select id="kValue"></select>
+    </div>
+    <div id="canvas-container">
+        <canvas id="classificationCanvas" width="400" height="300"></canvas>
+    </div>
+    <div class="open-link">
+        <a href="index.html" target="_blank">Open Classification Visualization in New Tab</a>
+    </div>
+    <script>
+        const classes = [
+            { label: 'A', color: '#e74c3c' },
+            { label: 'B', color: '#3498db' },
+            { label: 'C', color: '#27ae60' }
+        ];
+
+        // Generate random points with random classes
+        function generatePoints(n) {
+            const points = [];
+            for (let i = 0; i < n; i++) {
+                const angle = (2 * Math.PI * i) / n;
+                const radius = 100 + Math.random() * 60;
+                const cx = 200, cy = 150;
+                const x = cx + Math.cos(angle) * radius + (Math.random() * 30 - 15);
+                const y = cy + Math.sin(angle) * radius + (Math.random() * 30 - 15);
+                const classIdx = Math.floor(Math.random() * classes.length);
+                points.push({ x, y, classIdx, isNew: false });
+            }
+            return points;
+        }
+
+        // Populate number of points dropdown
+        const numPointsSelect = document.getElementById('numPoints');
+        for (let i = 10; i <= 100; i += 10) {
+            const opt = document.createElement('option');
+            opt.value = i;
+            opt.textContent = i;
+            numPointsSelect.appendChild(opt);
+        }
+
+        // Populate k value dropdown
+        const kValueSelect = document.getElementById('kValue');
+        for (let i = 1; i <= 9; i += 2) {
+            const opt = document.createElement('option');
+            opt.value = i;
+            opt.textContent = i;
+            kValueSelect.appendChild(opt);
+        }
+
+        let points = generatePoints(50);
+        let k = 3;
+
+        const canvas = document.getElementById('classificationCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function drawPoints() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            points.forEach((pt) => {
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, pt.isNew ? 14 : 10, 0, 2 * Math.PI);
+                ctx.strokeStyle = pt.isNew ? '#222' : '#222';
+                ctx.lineWidth = pt.isNew ? 3 : 1;
+                ctx.fillStyle = classes[pt.classIdx].color;
+                ctx.fill();
+                ctx.stroke();
+                ctx.closePath();
+                ctx.font = pt.isNew ? 'bold 16px Arial' : 'bold 12px Arial';
+                ctx.fillStyle = '#fff';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(classes[pt.classIdx].label, pt.x, pt.y);
+            });
+        }
+
+        // k-NN classification
+        function classifyKNN(x, y, k) {
+            // Only use original points for classification
+            const distances = points
+                .filter(pt => !pt.isNew)
+                .map(pt => ({
+                    classIdx: pt.classIdx,
+                    dist: Math.hypot(pt.x - x, pt.y - y)
+                }))
+                .sort((a, b) => a.dist - b.dist);
+            const kNearest = distances.slice(0, k);
+            const counts = {};
+            kNearest.forEach(n => {
+                counts[n.classIdx] = (counts[n.classIdx] || 0) + 1;
+            });
+            // Find the class with the max count
+            let maxCount = -1, chosenClass = 0;
+            for (const idx in counts) {
+                if (counts[idx] > maxCount) {
+                    maxCount = counts[idx];
+                    chosenClass = parseInt(idx);
+                }
+            }
+            return chosenClass;
+        }
+
+        function getPointAt(x, y) {
+            return points.find(pt => Math.hypot(pt.x - x, pt.y - y) < 14);
+        }
+
+        canvas.addEventListener('click', function(e) {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            // If clicked on a point, show its class
+            const pt = getPointAt(x, y);
+            if (pt) {
+                alert('Class: ' + classes[pt.classIdx].label + (pt.isNew ? ' (predicted)' : ''));
+                return;
+            }
+            // Otherwise, classify and add new point
+            const classIdx = classifyKNN(x, y, k);
+            points.push({ x, y, classIdx, isNew: true });
+            drawPoints();
+        });
+
+        numPointsSelect.value = 50;
+        numPointsSelect.addEventListener('change', function() {
+            points = generatePoints(Number(this.value));
+            drawPoints();
+        });
+
+        kValueSelect.value = 3;
+        kValueSelect.addEventListener('change', function() {
+            k = Number(this.value);
+        });
+
+        drawPoints();
+    </script>
+</body>
+</html>
